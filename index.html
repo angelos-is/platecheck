@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Πινακίδα">
+<title>Πινακίδα → OpenCar</title>
+<style>
+  :root {
+    --bg: #f3f1ec; --card: #ffffff; --ink: #161a22; --muted: #6b7280; --line: #e4e1d9;
+    --blue: #003399; --accent: #0b57d0; --ok: #1a7f4b; --okbg: #e3f4ea;
+    --warn: #9a5b00; --warnbg: #fdf0d5; --bad: #b3261e; --badbg: #fbe4e2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+             calc(28px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  main { max-width: 520px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .icon-btn { background: none; border: 0; padding: 8px; border-radius: 10px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+
+  .shoot {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+    background: var(--ink); color: #fff; border: 0; border-radius: 14px; padding: 18px; font-size: 18px; font-weight: 600;
+  }
+  .shoot:active { transform: scale(.99); }
+  .sub-actions { display: flex; justify-content: center; margin-top: 8px; }
+  .link { background: none; border: 0; color: var(--accent); padding: 8px; font-size: 15px; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; margin: 6px 0 0; }
+
+  .plate-row { display: flex; gap: 8px; margin-top: 14px; }
+  .plate {
+    flex: 1; display: flex; align-items: stretch; min-width: 0;
+    border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; background: #fff;
+  }
+  .plate::before {
+    content: "GR"; display: flex; align-items: flex-end; justify-content: center;
+    width: 30px; padding-bottom: 5px; background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
+  }
+  .plate input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; text-align: center;
+    font: 700 28px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em;
+    padding: 12px 6px; text-transform: uppercase; color: var(--ink);
+  }
+  .plate input::placeholder { color: #c4c2bb; }
+  .go { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 0 18px; font-weight: 600; }
+  .go:disabled { opacity: .5; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { background: #eef1f6; border: 0; border-radius: 999px; padding: 6px 12px; font: 600 14px ui-monospace, Menlo, Consolas, monospace; }
+  .chips-label { font-size: 13px; color: var(--muted); width: 100%; }
+
+  .status { display: none; align-items: center; gap: 10px; font-size: 15px; }
+  .status.show { display: flex; }
+  .status.error { color: var(--bad); }
+  .spinner { width: 18px; height: 18px; border: 2.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #preview { display: none; width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; margin-top: 12px; }
+
+  .veh-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .veh-title { font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .veh-sub { color: var(--muted); font-size: 14px; }
+  .mini-plate { border: 2px solid var(--ink); border-radius: 6px; padding: 3px 8px; font: 700 16px ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+  .badge { border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 600; background: #eef1f6; }
+  .badge.ok { background: var(--okbg); color: var(--ok); }
+  .badge.warn { background: var(--warnbg); color: var(--warn); }
+  .badge.bad { background: var(--badbg); color: var(--bad); }
+  dl { margin: 10px 0 0; }
+  dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); }
+  dt { color: var(--muted); font-size: 14px; }
+  dd { margin: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+  .note { font-size: 13px; color: var(--warn); background: var(--warnbg); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+  .fine { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .fine a { color: inherit; }
+
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .hist button { display: flex; justify-content: space-between; gap: 12px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; text-align: left; }
+  .hist button:first-of-type { border-top: 0; }
+  .hist .p { font: 700 15px ui-monospace, Menlo, Consolas, monospace; }
+  .hist .m { color: var(--muted); font-size: 14px; text-align: right; }
+
+  #settings label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  #settings input { width: 100%; font: 14px ui-monospace, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .btn { background: #eef1f6; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Πινακίδα → OpenCar <small>Φωτογράφισε μια πινακίδα, δες τα στοιχεία του οχήματος</small></h1>
+    <button class="icon-btn" id="settingsBtn" aria-label="Ρυθμίσεις">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <section class="card" id="settings" hidden>
+    <label for="apiBase">Διεύθυνση API (άλλαξέ την μόνο αν χρησιμοποιείς proxy)</label>
+    <input id="apiBase" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+    <div class="row">
+      <button class="btn" id="saveApi">Αποθήκευση</button>
+      <button class="btn" id="resetApi">Επαναφορά</button>
+      <button class="btn" id="testApi">Δοκιμή (XXX1234)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <button class="shoot" id="shootBtn">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Φωτογράφισε πινακίδα
+    </button>
+    <div class="sub-actions"><button class="link" id="pickBtn">ή διάλεξε φωτογραφία</button></div>
+    <p class="hint">Πλησίασε ώστε η πινακίδα να πιάνει το μεγαλύτερο μέρος του κάδρου.</p>
+    <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fileInput" accept="image/*" hidden>
+    <img id="preview" alt="Η φωτογραφία που διαβάστηκε">
+
+    <form class="plate-row" id="plateForm">
+      <label class="plate"><input id="plateInput" placeholder="ΑΒΓ1234" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Αριθμός κυκλοφορίας"></label>
+      <button class="go" id="goBtn" type="submit">Αναζήτηση</button>
+    </form>
+    <div class="chips" id="candidates" hidden></div>
+  </section>
+
+  <section class="card status" id="status" role="status" aria-live="polite"></section>
+  <section class="card" id="result" hidden></section>
+
+  <section class="card hist" id="history" hidden>
+    <h2>Πρόσφατες αναζητήσεις</h2>
+    <div id="historyList"></div>
+  </section>
+
+  <p class="fine">Τα στοιχεία προέρχονται από το <a href="https://opencar.data.gov.gr/" target="_blank" rel="noopener">opencar.data.gov.gr</a> (Υπουργείο Ψηφιακής Διακυβέρνησης) και εμφανίζονται όπως τα δίνει το μητρώο. Η ανάγνωση της πινακίδας γίνεται πάνω στη συσκευή σου· η φωτογραφία δεν ανεβαίνει πουθενά.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+/* ===== plate-logic:start ===== */
+const PLATE_LETTERS = 'ABEZHIKMNOPTYX';
+const GREEK_TO_LATIN = { 'Α':'A','Β':'B','Ε':'E','Ζ':'Z','Η':'H','Ι':'I','Κ':'K','Μ':'M','Ν':'N','Ο':'O','Ρ':'P','Τ':'T','Υ':'Y','Χ':'X' };
+const TO_LETTER = { '0':'O','1':'I','2':'Z','8':'B','4':'A','7':'T' };
+const TO_DIGIT  = { 'O':'0','I':'1','Z':'2','B':'8','A':'4','T':'7' };
+
+function normalizePlate(s) {
+  return String(s || '').toUpperCase()
+    .replace(/[Α-Ω]/g, ch => GREEK_TO_LATIN[ch] || ch)
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+// Finds Greek-format plates (3 letters + 4 digits) in OCR text.
+// Returns candidates ordered best-first. Exact matches beat ones that
+// needed look-alike fixes (e.g. O↔0, I↔1, B↔8).
+function findPlates(text) {
+  const scores = new Map();
+  const add = (p, s) => { if ((scores.get(p) || 0) < s) scores.set(p, s); };
+  const exact = /(?=([ABEZHIKMNOPTYX]{3}\d{4}))/g;
+  const lines = String(text || '').split(/\r?\n/).map(normalizePlate).filter(Boolean);
+
+  for (const c of lines) {
+    for (const m of c.matchAll(exact)) add(m[1], 3);
+    for (let i = 0; i + 7 <= c.length; i++) {
+      const w = c.slice(i, i + 7);
+      let out = '';
+      for (let k = 0; k < 7; k++) {
+        const ch = w[k];
+        const fixed = k < 3 ? (PLATE_LETTERS.includes(ch) ? ch : TO_LETTER[ch])
+                            : (/\d/.test(ch) ? ch : TO_DIGIT[ch]);
+        if (!fixed) { out = ''; break; }
+        out += fixed;
+      }
+      if (out) add(out, 1);
+    }
+  }
+  // Letters and digits read on separate lines (two-row plates).
+  for (const m of lines.join('').matchAll(exact)) add(m[1], 2);
+
+  return [...scores.entries()].sort((a, b) => b[1] - a[1]).map(([plate, score]) => ({ plate, score }));
+}
+/* ===== plate-logic:end ===== */
+
+const DEFAULT_API = 'https://opencar.data.gov.gr/api/v1/vehicles/';
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const apiBase = () => { const b = store.get('apiBase', DEFAULT_API); return b.endsWith('/') ? b : b + '/'; };
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === 'class' ? n.className = v : n.setAttribute(k, v);
+  for (const kid of kids) n.append(kid);
+  return n;
+}
+function setStatus(msg, kind) {
+  const s = $('status');
+  s.className = 'card status' + (msg ? ' show' : '') + (kind === 'error' ? ' error' : '');
+  s.replaceChildren();
+  if (!msg) return;
+  if (kind === 'busy') s.append(el('span', { class: 'spinner' }));
+  s.append(el('span', {}, msg));
+}
+
+/* ---------- OCR ---------- */
+let workerPromise = null;
+let ocrProgress = () => {};
+function getWorker() {
+  if (!workerPromise) {
+    if (!window.Tesseract) return Promise.reject(new Error('no-ocr'));
+    workerPromise = (async () => {
+      const w = await Tesseract.createWorker('eng', 1, { logger: m => ocrProgress(m) });
+      await w.setParameters({ tessedit_char_whitelist: PLATE_LETTERS + '0123456789', tessedit_pageseg_mode: '11' });
+      return w;
+    })();
+    workerPromise.catch(() => { workerPromise = null; });
+  }
+  return workerPromise;
+}
+
+async function loadImage(file) {
+  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch {
+    return await new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img); img.onerror = rej;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+}
+
+// Draws a region of the photo to a grayscale canvas; optionally black/white (Otsu).
+function makeVariant(img, crop, maxSide, binarize) {
+  const W = img.width, H = img.height;
+  const sx = W * crop.x, sy = H * crop.y, sw = W * crop.w, sh = H * crop.h;
+  const scale = Math.min(maxSide / Math.max(sw, sh), 2);
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height), px = d.data;
+  const hist = new Array(256).fill(0);
+  for (let i = 0; i < px.length; i += 4) {
+    const g = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000 | 0;
+    px[i] = px[i + 1] = px[i + 2] = g; hist[g]++;
+  }
+  if (binarize) {
+    const total = px.length / 4;
+    let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sumB = 0, wB = 0, best = 0, thr = 127;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t]; if (!wB) continue;
+      const wF = total - wB; if (!wF) break;
+      sumB += t * hist[t];
+      const diff = sumB / wB - (sum - sumB) / wF, v = wB * wF * diff * diff;
+      if (v > best) { best = v; thr = t; }
+    }
+    for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = px[i] > thr ? 255 : 0;
+  }
+  ctx.putImageData(d, 0, 0);
+  return c;
+}
+
+async function readPlate(file) {
+  const img = await loadImage(file);
+  const worker = await getWorker();
+  const passes = [
+    [{ x: 0, y: 0, w: 1, h: 1 }, 1600, false],
+    [{ x: 0.1, y: 0.2, w: 0.8, h: 0.6 }, 1800, false],
+    [{ x: 0, y: 0, w: 1, h: 1 }, 1600, true],
+  ];
+  const merged = new Map();
+  for (let i = 0; i < passes.length; i++) {
+    setStatus(`Διαβάζω την πινακίδα… (${i + 1}/${passes.length})`, 'busy');
+    const { data } = await worker.recognize(makeVariant(img, ...passes[i]));
+    for (const c of findPlates(data.text)) if ((merged.get(c.plate) || 0) < c.score) merged.set(c.plate, c.score);
+    if ([...merged.values()].some(s => s >= 2)) break;
+  }
+  return [...merged.entries()].sort((a, b) => b[1] - a[1]).map(([plate]) => plate);
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  $('result').hidden = true;
+  $('candidates').hidden = true;
+  const pv = $('preview');
+  pv.src = URL.createObjectURL(file); pv.style.display = 'block';
+  setStatus('Ετοιμάζω την ανάγνωση… (την πρώτη φορά κατεβαίνουν ~10 MB)', 'busy');
+  let plates;
+  try { plates = await readPlate(file); }
+  catch (e) {
+    setStatus(e.message === 'no-ocr'
+      ? 'Δεν φορτώθηκε η βιβλιοθήκη ανάγνωσης (χρειάζεται σύνδεση την πρώτη φορά). Γράψε την πινακίδα με το χέρι.'
+      : 'Δεν μπόρεσα να επεξεργαστώ τη φωτογραφία. Δοκίμασε ξανά ή γράψε την πινακίδα.', 'error');
+    return;
+  }
+  if (!plates.length) {
+    setStatus('Δεν βρήκα πινακίδα στη φωτογραφία. Πλησίασε περισσότερο, απόφυγε αντανακλάσεις, ή γράψε την με το χέρι.', 'error');
+    $('plateInput').focus();
+    return;
+  }
+  $('plateInput').value = plates[0];
+  if (plates.length > 1) {
+    const box = $('candidates');
+    box.replaceChildren(el('span', { class: 'chips-label' }, 'Αν δεν είναι σωστή, μήπως:'));
+    for (const p of plates.slice(1, 5)) {
+      const b = el('button', { class: 'chip', type: 'button' }, p);
+      b.onclick = () => { $('plateInput').value = p; lookup(p); };
+      box.append(b);
+    }
+    box.hidden = false;
+  }
+  lookup(plates[0]);
+}
+
+/* ---------- OpenCar lookup ---------- */
+const fmtDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ''); };
+const fmtNum = n => (typeof n === 'number' ? n.toLocaleString('el-GR') : n);
+const isYes = v => /^(ναι|yes|true)$/i.test(String(v).trim());
+const isNo = v => /^(όχι|οχι|no|false)$/i.test(String(v).trim());
+
+let busy = false;
+async function lookup(raw, attempt = 0) {
+  const plate = normalizePlate(raw);
+  if (plate.length < 3) { setStatus('Γράψε έναν αριθμό κυκλοφορίας, π.χ. ΙΚΧ1234.', 'error'); return; }
+  if (busy && attempt === 0) return;
+  busy = true; $('goBtn').disabled = true;
+  $('result').hidden = true;
+  setStatus(`Αναζήτηση ${plate} στο OpenCar…`, 'busy');
+  let retryIn = 0;
+  try {
+    const res = await fetch(apiBase() + encodeURIComponent(plate), { headers: { Accept: 'application/json' } });
+    if (res.status === 429 && attempt < 2) {
+      retryIn = Math.min(Math.max(parseInt(res.headers.get('Retry-After'), 10) || 1, 1), 10);
+    } else if (res.ok) {
+      renderVehicle(await res.json(), res.headers);
+      setStatus('');
+    } else {
+      const msgs = {
+        400: `Το «${plate}» δεν είναι έγκυρη μορφή πινακίδας.`,
+        422: `Το «${plate}» δεν είναι έγκυρη μορφή πινακίδας.`,
+        404: `Δεν βρέθηκαν στοιχεία για την πινακίδα ${plate}. Έλεγξε αν διαβάστηκε σωστά.`,
+        429: 'Πολλές αναζητήσεις — περίμενε λίγα δευτερόλεπτα και ξαναδοκίμασε.',
+        503: 'Το μητρώο οχημάτων δεν είναι διαθέσιμο αυτή τη στιγμή. Δοκίμασε σε λίγο.',
+      };
+      setStatus(msgs[res.status] || `Το OpenCar απάντησε με σφάλμα (${res.status}).`, 'error');
+    }
+  } catch (e) {
+    setStatus('Δεν μπόρεσα να επικοινωνήσω με το OpenCar. Έλεγξε τη σύνδεσή σου· αν επιμένει, το API ίσως δεν δέχεται κλήσεις από browser και χρειάζεται proxy (δες Ρυθμίσεις ⚙).', 'error');
+  }
+  if (retryIn) {
+    setStatus(`Το OpenCar ζήτησε αναμονή ${retryIn}″…`, 'busy');
+    setTimeout(() => lookup(plate, attempt + 1), retryIn * 1000);
+    return;
+  }
+  busy = false; $('goBtn').disabled = false;
+}
+
+function renderVehicle(v, headers) {
+  const box = $('result');
+  box.replaceChildren();
+  const title = [v.make, v.model].filter(Boolean).join(' ') || 'Όχημα';
+  const sub = [v.vehicle_type, v.color].filter(Boolean).join(' · ');
+  box.append(el('div', { class: 'veh-head' },
+    el('div', {}, el('div', { class: 'veh-title' }, title), el('div', { class: 'veh-sub' }, sub)),
+    el('div', { class: 'mini-plate' }, v.plate || '')));
+
+  const badges = el('div', { class: 'badges' });
+  const badge = (text, cls) => badges.append(el('span', { class: 'badge ' + (cls || '') }, text));
+  if (v.vehicle_status) badge(v.vehicle_status, /ΚΙΝΗΣ/i.test(v.vehicle_status) && !/ΑΚΙΝ/i.test(v.vehicle_status) ? 'ok' : 'warn');
+  if (v.is_insured != null) badge('Ασφάλιση: ' + v.is_insured, isYes(v.is_insured) ? 'ok' : isNo(v.is_insured) ? 'bad' : '');
+  if (v.kteo_next_due) {
+    const overdue = v.kteo_next_due < new Date().toISOString().slice(0, 10);
+    badge((overdue ? 'ΚΤΕΟ έληξε ' : 'ΚΤΕΟ έως ') + fmtDate(v.kteo_next_due), overdue ? 'bad' : 'ok');
+  }
+  if (v.is_active != null && isNo(v.is_active)) badge('Μη ενεργό', 'warn');
+  if (badges.children.length) box.append(badges);
+
+  const rows = [
+    ['Κυβισμός', v.engine_cc != null ? fmtNum(v.engine_cc) + ' cc' : null],
+    ['Φορολογήσιμοι ίπποι', v.taxable_hp],
+    ['Χρήση', v.usage_type],
+    ['Αριθμός πλαισίου', v.chassis_number],
+    ['Χιλιόμετρα (τελευταίο ΚΤΕΟ)', v.odometer_km != null ? fmtNum(v.odometer_km) + ' km' : null],
+    ['Τελευταίος έλεγχος ΚΤΕΟ', [fmtDate(v.kteo_inspection_date), v.kteo_inspection_type].filter(Boolean).join(' · ')],
+    ['Επόμενος έλεγχος ΚΤΕΟ', fmtDate(v.kteo_next_due)],
+    ['Πρώτη ταξινόμηση στην Ελλάδα', fmtDate(v.first_registration_date)],
+    ['Πρώτη ταξινόμηση στο εξωτερικό', fmtDate(v.first_registration_abroad_date)],
+    ['Έκδοση άδειας κυκλοφορίας', fmtDate(v.license_issued_date)],
+    ['Ενεργό', v.is_active],
+  ];
+  const dl = el('dl');
+  for (const [k, val] of rows) if (val != null && val !== '') dl.append(el('div', {}, el('dt', {}, k), el('dd', {}, String(val))));
+  box.append(dl);
+
+  if (headers.get('X-Sample-Data') === 'true' || v.plate === 'XXX1234') box.append(el('div', { class: 'note' }, 'Δοκιμαστικά (συνθετικά) δεδομένα — όχι πραγματικό όχημα.'));
+  if (headers.get('X-Data-Stale') === 'true') box.append(el('div', { class: 'note' }, 'Το μητρώο δεν ήταν διαθέσιμο· εμφανίζεται αποθηκευμένο αντίγραφο' + (headers.get('X-Data-As-Of') ? ' της ' + fmtDate(headers.get('X-Data-As-Of')) : '') + '.'));
+  box.hidden = false;
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  if (v.plate && v.plate !== 'XXX1234') {
+    const hist = store.get('history', []).filter(h => h.plate !== v.plate);
+    hist.unshift({ plate: v.plate, title });
+    store.set('history', hist.slice(0, 15));
+    renderHistory();
+  }
+}
+
+function renderHistory() {
+  const hist = store.get('history', []);
+  $('history').hidden = !hist.length;
+  const list = $('historyList');
+  list.replaceChildren();
+  for (const h of hist) {
+    const b = el('button', { type: 'button' }, el('span', { class: 'p' }, h.plate), el('span', { class: 'm' }, h.title || ''));
+    b.onclick = () => { $('plateInput').value = h.plate; lookup(h.plate); };
+    list.append(b);
+  }
+}
+
+/* ---------- wiring ---------- */
+$('shootBtn').onclick = () => $('camInput').click();
+$('pickBtn').onclick = () => $('fileInput').click();
+for (const id of ['camInput', 'fileInput']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; handleFile(f); };
+$('plateForm').onsubmit = e => { e.preventDefault(); $('candidates').hidden = true; lookup($('plateInput').value); };
+$('settingsBtn').onclick = () => { $('settings').hidden = !$('settings').hidden; $('apiBase').value = apiBase(); };
+$('saveApi').onclick = () => { const v = $('apiBase').value.trim(); v ? store.set('apiBase', v) : store.del('apiBase'); $('settings').hidden = true; };
+$('resetApi').onclick = () => { store.del('apiBase'); $('apiBase').value = DEFAULT_API; };
+$('testApi').onclick = () => { const v = $('apiBase').value.trim(); if (v) store.set('apiBase', v); lookup('XXX1234'); };
+renderHistory();
+</script>
+</body>
+</html>
