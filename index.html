@@ -104,6 +104,31 @@
   #settings input { width: 100%; font: 14px ui-monospace, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
   .row { display: flex; gap: 8px; margin-top: 10px; }
   .btn { background: #eef1f6; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 14px; }
+  /* live camera */
+  .cam { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; display: none; overflow: hidden; }
+  .cam.open { display: block; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam-frame {
+    --fw: min(86vw, 420px);
+    position: absolute; left: 50%; top: 40%; width: var(--fw); height: calc(var(--fw) / 4.2);
+    transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 12px;
+    box-shadow: 0 0 0 200vmax rgba(0,0,0,.62); transition: border-color .15s;
+  }
+  .cam-frame.hit { border-color: #34c759; }
+  .cam-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+  .cam-btn { background: rgba(255,255,255,.18); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+  .cam-btn.on { background: #fff; color: #000; }
+  .cam-hint { position: absolute; left: 16px; right: 16px; top: calc(40% + min(86vw, 420px) / 8.4 + 18px); text-align: center; font-size: 15px; }
+  .cam-read { display: inline-block; margin-top: 12px; padding: 4px 12px; border-radius: 8px; background: rgba(255,255,255,.15);
+    font: 700 22px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; }
+  .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 16px calc(22px + env(safe-area-inset-bottom)); }
+  .shutter { width: 72px; height: 72px; border-radius: 50%; border: 4px solid #fff; background: rgba(255,255,255,.22); }
+  .shutter:active { background: rgba(255,255,255,.6); }
+  .cam-link { background: none; border: 0; color: #fff; opacity: .85; text-decoration: underline; font-size: 15px; padding: 6px; }
+  .cam-error { position: absolute; left: 24px; right: 24px; top: 50%; transform: translateY(-50%); text-align: center; font-size: 16px; }
+  .cam-error .btn { background: #fff; color: #000; margin-top: 8px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -132,7 +157,7 @@
       Φωτογράφισε πινακίδα
     </button>
     <div class="sub-actions"><button class="link" id="pickBtn">ή διάλεξε φωτογραφία</button></div>
-    <p class="hint">Πλησίασε ώστε η πινακίδα να πιάνει το μεγαλύτερο μέρος του κάδρου.</p>
+    <p class="hint">Βάλε την πινακίδα μέσα στο πλαίσιο — μόλις τη διαβάσει, ψάχνει μόνη της.</p>
     <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
     <input type="file" id="fileInput" accept="image/*" hidden>
     <img id="preview" alt="Η φωτογραφία που διαβάστηκε">
@@ -157,6 +182,31 @@
 
   <p class="fine">Τα στοιχεία προέρχονται από το <a href="https://opencar.data.gov.gr/" target="_blank" rel="noopener">opencar.data.gov.gr</a> (Υπουργείο Ψηφιακής Διακυβέρνησης) και εμφανίζονται όπως τα δίνει το μητρώο. Η ανάγνωση της πινακίδας γίνεται πάνω στη συσκευή σου· η φωτογραφία δεν ανεβαίνει πουθενά.</p>
 </main>
+
+<div class="cam" id="cam" role="dialog" aria-modal="true" aria-label="Σάρωση πινακίδας">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="cam-frame" id="camFrame"></div>
+  <div class="cam-top">
+    <button class="cam-btn" id="camClose" type="button" aria-label="Κλείσιμο">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <button class="cam-btn" id="camTorch" type="button" aria-label="Φακός" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+    </button>
+  </div>
+  <div class="cam-hint" id="camHint">
+    <div id="camMsg">Βάλε την πινακίδα μέσα στο πλαίσιο</div>
+    <div class="cam-read" id="camRead" hidden></div>
+  </div>
+  <div class="cam-error" id="camError" hidden>
+    <p id="camErrorMsg"></p>
+    <button class="btn" id="camSys" type="button">Άνοιγμα κάμερας συστήματος</button>
+  </div>
+  <div class="cam-bottom">
+    <button class="shutter" id="camShutter" type="button" aria-label="Διάβασε τώρα"></button>
+    <button class="cam-link" id="camFile" type="button">ή διάλεξε φωτογραφία</button>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
@@ -230,12 +280,24 @@ function setStatus(msg, kind) {
 /* ---------- OCR ---------- */
 let workerPromise = null;
 let ocrProgress = () => {};
+let workerReady = false, currentPsm = null, ocrChain = Promise.resolve();
+// psm '11' = scattered text (whole photo), '7' = one line (the framed plate).
+function recognizeWith(canvas, psm) {
+  const job = ocrChain.then(async () => {
+    const w = await getWorker();
+    if (currentPsm !== psm) { await w.setParameters({ tessedit_pageseg_mode: psm }); currentPsm = psm; }
+    return (await w.recognize(canvas)).data.text;
+  });
+  ocrChain = job.catch(() => {});
+  return job;
+}
 function getWorker() {
   if (!workerPromise) {
     if (!window.Tesseract) return Promise.reject(new Error('no-ocr'));
     workerPromise = (async () => {
       const w = await Tesseract.createWorker('eng', 1, { logger: m => ocrProgress(m) });
-      await w.setParameters({ tessedit_char_whitelist: PLATE_LETTERS + '0123456789', tessedit_pageseg_mode: '11' });
+      await w.setParameters({ tessedit_char_whitelist: PLATE_LETTERS + '0123456789' });
+      currentPsm = null; workerReady = true;
       return w;
     })();
     workerPromise.catch(() => { workerPromise = null; });
@@ -256,7 +318,7 @@ async function loadImage(file) {
 
 // Draws a region of the photo to a grayscale canvas; optionally black/white (Otsu).
 function makeVariant(img, crop, maxSide, binarize) {
-  const W = img.width, H = img.height;
+  const W = img.videoWidth || img.width, H = img.videoHeight || img.height;
   const sx = W * crop.x, sy = H * crop.y, sw = W * crop.w, sh = H * crop.h;
   const scale = Math.min(maxSide / Math.max(sw, sh), 2);
   const c = document.createElement('canvas');
@@ -288,7 +350,7 @@ function makeVariant(img, crop, maxSide, binarize) {
 
 async function readPlate(file) {
   const img = await loadImage(file);
-  const worker = await getWorker();
+  await getWorker();
   const passes = [
     [{ x: 0, y: 0, w: 1, h: 1 }, 1600, false],
     [{ x: 0.1, y: 0.2, w: 0.8, h: 0.6 }, 1800, false],
@@ -297,8 +359,8 @@ async function readPlate(file) {
   const merged = new Map();
   for (let i = 0; i < passes.length; i++) {
     setStatus(`Διαβάζω την πινακίδα… (${i + 1}/${passes.length})`, 'busy');
-    const { data } = await worker.recognize(makeVariant(img, ...passes[i]));
-    for (const c of findPlates(data.text)) if ((merged.get(c.plate) || 0) < c.score) merged.set(c.plate, c.score);
+    const text = await recognizeWith(makeVariant(img, ...passes[i]), '11');
+    for (const c of findPlates(text)) if ((merged.get(c.plate) || 0) < c.score) merged.set(c.plate, c.score);
     if ([...merged.values()].some(s => s >= 2)) break;
   }
   return [...merged.entries()].sort((a, b) => b[1] - a[1]).map(([plate]) => plate);
@@ -325,18 +387,192 @@ async function handleFile(file) {
     return;
   }
   $('plateInput').value = plates[0];
-  if (plates.length > 1) {
-    const box = $('candidates');
-    box.replaceChildren(el('span', { class: 'chips-label' }, 'Αν δεν είναι σωστή, μήπως:'));
-    for (const p of plates.slice(1, 5)) {
-      const b = el('button', { class: 'chip', type: 'button' }, p);
-      b.onclick = () => { $('plateInput').value = p; lookup(p); };
-      box.append(b);
-    }
-    box.hidden = false;
-  }
+  showCandidates(plates.slice(1));
   lookup(plates[0]);
 }
+
+function showCandidates(alts) {
+  const box = $('candidates');
+  if (!alts.length) { box.hidden = true; return; }
+  box.replaceChildren(el('span', { class: 'chips-label' }, 'Αν δεν είναι σωστή, μήπως:'));
+  for (const p of alts.slice(0, 4)) {
+    const b = el('button', { class: 'chip', type: 'button' }, p);
+    b.onclick = () => { $('plateInput').value = p; lookup(p); };
+    box.append(b);
+  }
+  box.hidden = false;
+}
+
+/* ---------- live camera with plate frame ---------- */
+const cam = { open: false, stream: null, loop: false, accepting: false, reads: [], torch: false, lastCrop: null };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The line OCR reads best when letters are ~40–60 px tall, so the framed crop
+// is scaled down, alternating a few sizes and a black/white version.
+const CAM_VARIANTS = [[480, false], [360, false], [480, true], [600, false]];
+const camMsg = t => { $('camMsg').textContent = t; };
+
+function showCamError(msg) {
+  $('camErrorMsg').textContent = msg;
+  $('camError').hidden = false;
+  for (const id of ['camFrame', 'camHint', 'camShutter']) $(id).hidden = true;
+}
+
+function stopStream() {
+  if (cam.stream) for (const t of cam.stream.getTracks()) t.stop();
+  cam.stream = null; cam.torch = false;
+  $('camVideo').srcObject = null;
+  $('camTorch').hidden = true; $('camTorch').classList.remove('on');
+}
+
+async function startStream() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    });
+    if (!cam.open) { for (const t of stream.getTracks()) t.stop(); return; }
+    cam.stream = stream;
+    const v = $('camVideo');
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+    const track = stream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    $('camTorch').hidden = !caps.torch;
+    camMsg(workerReady ? 'Βάλε την πινακίδα μέσα στο πλαίσιο' : 'Φορτώνει η αναγνώριση… (μόνο την πρώτη φορά)');
+  } catch (e) {
+    if (!cam.open) return;
+    showCamError(e && e.name === 'NotAllowedError'
+      ? 'Δεν δόθηκε άδεια για την κάμερα. Επίτρεψέ τη από τις ρυθμίσεις του browser για αυτή τη σελίδα, ή χρησιμοποίησε την κάμερα του συστήματος.'
+      : 'Δεν μπόρεσα να ανοίξω την κάμερα. Δοκίμασε την κάμερα του συστήματος.');
+  }
+}
+
+function openCamera() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $('camInput').click(); return; }
+  Object.assign(cam, { open: true, accepting: false, reads: [], lastCrop: null });
+  $('camError').hidden = true; $('camRead').hidden = true;
+  for (const id of ['camFrame', 'camHint', 'camShutter']) $(id).hidden = false;
+  $('camFrame').classList.remove('hit');
+  camMsg('Ανοίγει η κάμερα…');
+  $('cam').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  try { history.pushState({ cam: true }, ''); } catch {}
+  getWorker().catch(() => {});
+  startStream();
+  scanLoop();
+}
+
+function closeCamera(fromHistory) {
+  if (!cam.open) return;
+  cam.open = false;
+  stopStream();
+  $('cam').classList.remove('open');
+  document.body.style.overflow = '';
+  if (!fromHistory && history.state && history.state.cam) { try { history.back(); } catch {} }
+}
+
+// Maps the on-screen frame (plus a small margin) to a region of the video frame.
+function frameCrop() {
+  const v = $('camVideo'), vw = v.videoWidth, vh = v.videoHeight;
+  const vr = v.getBoundingClientRect(), fr = $('camFrame').getBoundingClientRect();
+  const s = Math.max(vr.width / vw, vr.height / vh);
+  const ox = vr.left + (vr.width - vw * s) / 2, oy = vr.top + (vr.height - vh * s) / 2;
+  const padX = fr.width * 0.06, padY = fr.height * 0.25;
+  let x0 = (fr.left - padX - ox) / s, y0 = (fr.top - padY - oy) / s;
+  let x1 = (fr.right + padX - ox) / s, y1 = (fr.bottom + padY - oy) / s;
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(vw, x1); y1 = Math.min(vh, y1);
+  return { x: x0 / vw, y: y0 / vh, w: (x1 - x0) / vw, h: (y1 - y0) / vh };
+}
+
+function videoReady() { const v = $('camVideo'); return cam.stream && v.readyState >= 2 && v.videoWidth > 0; }
+
+async function scanLoop() {
+  if (cam.loop) return;
+  cam.loop = true;
+  let n = 0;
+  try {
+    while (cam.open && !cam.accepting) {
+      if (!videoReady() || document.hidden) { await sleep(200); continue; }
+      const v = $('camVideo'), crop = frameCrop();
+      const [size, bin] = CAM_VARIANTS[n++ % CAM_VARIANTS.length];
+      const img = makeVariant(v, crop, size, bin);
+      const gray = bin ? makeVariant(v, crop, size, false) : img;
+      let text;
+      try { text = await recognizeWith(img, '7'); }
+      catch (e) {
+        if (e && e.message === 'no-ocr') { showCamError('Δεν φορτώθηκε η αναγνώριση (χρειάζεται σύνδεση την πρώτη φορά). Γράψε την πινακίδα με το χέρι.'); break; }
+        await sleep(800); continue;
+      }
+      if (!cam.open || cam.accepting) break;
+      if (n === 1) camMsg('Βάλε την πινακίδα μέσα στο πλαίσιο');
+      const best = findPlates(text)[0];
+      cam.reads.push(best ? best.plate : null);
+      if (cam.reads.length > 6) cam.reads.shift();
+      if (!best) { $('camRead').hidden = true; await sleep(120); continue; }
+      $('camRead').textContent = best.plate; $('camRead').hidden = false;
+      cam.lastCrop = gray;
+      // Accept when the same plate is read twice among the last few frames.
+      if (cam.reads.filter(p => p === best.plate).length >= 2) { acceptPlate(best.plate, []); break; }
+      await sleep(120);
+    }
+  } finally { cam.loop = false; }
+}
+
+async function shootNow() {
+  if (!videoReady() || cam.accepting) return;
+  const v = $('camVideo'), crop = frameCrop();
+  const shots = CAM_VARIANTS.map(([size, bin]) => makeVariant(v, crop, size, bin));
+  const gray = shots[0];
+  camMsg('Διαβάζω…');
+  const merged = new Map();
+  try {
+    for (const c of shots) {
+      for (const x of findPlates(await recognizeWith(c, '7')))
+        if ((merged.get(x.plate) || 0) < x.score) merged.set(x.plate, x.score);
+      if ([...merged.values()].some(sc => sc >= 2)) break;
+    }
+  } catch { camMsg('Η αναγνώριση δεν είναι έτοιμη ακόμα — δοκίμασε σε λίγο.'); return; }
+  if (!cam.open || cam.accepting) return;
+  const list = [...merged.entries()].sort((a, b) => b[1] - a[1]).map(([p]) => p);
+  if (!list.length) { camMsg('Δεν διάβασα πινακίδα — πλησίασε και κράτα την ίσια μέσα στο πλαίσιο.'); return; }
+  cam.lastCrop = gray;
+  acceptPlate(list[0], list.slice(1));
+}
+
+function acceptPlate(plate, alts) {
+  if (cam.accepting) return;
+  cam.accepting = true;
+  $('camFrame').classList.add('hit');
+  $('camRead').textContent = plate; $('camRead').hidden = false;
+  try { navigator.vibrate && navigator.vibrate(60); } catch {}
+  setTimeout(() => {
+    closeCamera();
+    $('result').hidden = true;
+    const pv = $('preview');
+    if (cam.lastCrop) { pv.src = cam.lastCrop.toDataURL('image/jpeg', 0.85); pv.style.display = 'block'; }
+    $('plateInput').value = plate;
+    showCandidates(alts);
+    lookup(plate);
+  }, 300);
+}
+
+async function toggleTorch() {
+  const track = cam.stream && cam.stream.getVideoTracks()[0];
+  if (!track) return;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: !cam.torch }] });
+    cam.torch = !cam.torch;
+    $('camTorch').classList.toggle('on', cam.torch);
+  } catch {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!cam.open) return;
+  if (document.hidden) stopStream();
+  else if (!cam.stream) startStream();
+});
+window.addEventListener('popstate', () => { if (cam.open) closeCamera(true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && cam.open) closeCamera(); });
 
 /* ---------- OpenCar lookup ---------- */
 const fmtDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || ''); };
@@ -457,7 +693,12 @@ $('clearAll').onclick = () => {
 };
 
 /* ---------- wiring ---------- */
-$('shootBtn').onclick = () => $('camInput').click();
+$('shootBtn').onclick = openCamera;
+$('camClose').onclick = () => closeCamera();
+$('camShutter').onclick = shootNow;
+$('camTorch').onclick = toggleTorch;
+$('camSys').onclick = () => { closeCamera(); $('camInput').click(); };
+$('camFile').onclick = () => { closeCamera(); $('fileInput').click(); };
 $('pickBtn').onclick = () => $('fileInput').click();
 for (const id of ['camInput', 'fileInput']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; handleFile(f); };
 $('plateForm').onsubmit = e => { e.preventDefault(); $('candidates').hidden = true; lookup($('plateInput').value); };
