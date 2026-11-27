@@ -89,8 +89,14 @@
   .fine a { color: inherit; }
 
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
-  .hist button { display: flex; justify-content: space-between; gap: 12px; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; text-align: left; }
-  .hist button:first-of-type { border-top: 0; }
+  .hist-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .hist-head h2 { margin: 0; }
+  .clear-all { background: none; border: 0; color: var(--bad); font-size: 13px; font-weight: 600; padding: 8px 0 8px 8px; }
+  .hist-row { display: flex; align-items: center; border-top: 1px solid var(--line); }
+  .hist-row:first-child { border-top: 0; }
+  .hist-open { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: 0; padding: 12px 0; text-align: left; }
+  .hist-del { flex: none; background: none; border: 0; color: var(--muted); padding: 10px 0 10px 14px; line-height: 0; }
+  .hist-del:active, .clear-all:active { opacity: .6; }
   .hist .p { font: 700 15px ui-monospace, Menlo, Consolas, monospace; }
   .hist .m { color: var(--muted); font-size: 14px; text-align: right; }
 
@@ -142,7 +148,10 @@
   <section class="card" id="result" hidden></section>
 
   <section class="card hist" id="history" hidden>
-    <h2>Πρόσφατες αναζητήσεις</h2>
+    <div class="hist-head">
+      <h2>Πρόσφατες αναζητήσεις</h2>
+      <button class="clear-all" id="clearAll" type="button">Διαγραφή όλων</button>
+    </div>
     <div id="historyList"></div>
   </section>
 
@@ -428,11 +437,24 @@ function renderHistory() {
   const list = $('historyList');
   list.replaceChildren();
   for (const h of hist) {
-    const b = el('button', { type: 'button' }, el('span', { class: 'p' }, h.plate), el('span', { class: 'm' }, h.title || ''));
-    b.onclick = () => { $('plateInput').value = h.plate; lookup(h.plate); };
-    list.append(b);
+    const open = el('button', { class: 'hist-open', type: 'button' }, el('span', { class: 'p' }, h.plate), el('span', { class: 'm' }, h.title || ''));
+    open.onclick = () => { $('plateInput').value = h.plate; lookup(h.plate); };
+    const del = el('button', { class: 'hist-del', type: 'button', 'aria-label': 'Διαγραφή ' + h.plate });
+    del.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+    del.onclick = () => { store.set('history', store.get('history', []).filter(x => x.plate !== h.plate)); renderHistory(); };
+    list.append(el('div', { class: 'hist-row' }, open, del));
   }
+  resetClearAll();
 }
+
+// «Διαγραφή όλων» ζητά δεύτερο πάτημα για επιβεβαίωση.
+let clearTimer = null;
+function resetClearAll() { clearTimeout(clearTimer); clearTimer = null; $('clearAll').textContent = 'Διαγραφή όλων'; }
+$('clearAll').onclick = () => {
+  if (clearTimer) { store.del('history'); renderHistory(); return; }
+  $('clearAll').textContent = 'Σίγουρα; Πάτα ξανά';
+  clearTimer = setTimeout(resetClearAll, 4000);
+};
 
 /* ---------- wiring ---------- */
 $('shootBtn').onclick = () => $('camInput').click();
